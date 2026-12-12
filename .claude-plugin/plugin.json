@@ -1,0 +1,14 @@
+{
+  "name": "second-brain",
+  "displayName": "Second Brain",
+  "version": "0.6.0",
+  "description": "A personal 2nd Brain (LLM Wiki) as long-term memory: wiki-query, wiki-capture, wiki-ingest, wiki-lint and wiki-jobs skills, a second-brain-admin skill for maintaining its rules and structure, plus auto-recall of matching wiki excerpts on each prompt. The wiki content stays in the synced 2nd_Brain folder.",
+  "author": {
+    "name": "Denis Storti da Silva",
+    "url": "https://github.com/denstorti"
+  },
+  "homepage": "https://github.com/denstorti/second-brain",
+  "repository": "https://github.com/denstorti/second-brain",
+  "license": "MIT",
+  "keywords": ["memory", "wiki", "knowledge-base", "llm-wiki"]
+}

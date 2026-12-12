@@ -1,0 +1,208 @@
+"""Tests for the wiki helpers and bundled scripts. Run: python3 -m pytest tests -q"""
+import datetime as dt
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("brain_wiki", REPO / "wiki.py")
+wiki = importlib.util.module_from_spec(spec)
+sys.modules["brain_wiki"] = wiki          # dataclasses look the module up while exec runs
+spec.loader.exec_module(wiki)
+
+
+@pytest.fixture()
+def root(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# test wiki\n")
+    w = tmp_path / "wiki"
+    (w / "people").mkdir(parents=True)
+    (w / "projects").mkdir()
+    (tmp_path / "raw").mkdir()
+    (w / "index.md").write_text("# Index\n- [Alex](people/alex-example.md): friend\n")
+    (w / "people" / "alex-example.md").write_text(
+        "---\ntype: person\n---\n# Alex Example\nA friend from the running club.\n\n## Events\n"
+        "- Piano recital booked for Tue 15 Dec 2026 (src: raw/a.md)\n\n## Facts\n- Likes hiking (src: raw/a.md)\n"
+    )
+    (w / "projects" / "garden-watering.md").write_text(
+        "# Garden watering\nDrip system for the back garden.\n\n## Plan\n- Buy a timer, fix the leak (src: raw/b.md)\n"
+    )
+    return tmp_path
+
+
+def test_resolve_root_from_env(root, monkeypatch):
+    monkeypatch.setenv(wiki.ENV_VAR, str(root))
+    assert wiki.resolve_root() == root
+    assert wiki.resolve_root(str(root / "nope")) is None
+
+
+def test_search_finds_sections(root):
+    hits = wiki.WikiIndex(root).search("Alex's recital", limit=3)
+    assert hits and hits[0]["path"] == "wiki/people/alex-example.md"
+    assert hits[0]["section"] == "Events"
+    assert "Piano recital" in hits[0]["excerpt"]
+
+
+def test_strict_gate_skips_unrelated(root):
+    idx = wiki.WikiIndex(root)
+    assert idx.search("fix this bug in my React component", strict=True) == []
+    assert idx.search("thanks, looks good", strict=True) == []
+    assert idx.search("what's the plan for the garden watering", strict=True)
+    assert all(h["path"] != "wiki/index.md" for h in idx.search("Alex", strict=True))
+
+
+def test_index_refreshes_on_change(root):
+    idx = wiki.WikiIndex(root)
+    assert not idx.search("kayak")
+    p = root / "wiki" / "projects" / "kayak.md"
+    p.write_text("# Kayak trip\nPaddle the Hawkesbury in January 2027.\n")
+    assert idx.search("kayak")[0]["path"] == "wiki/projects/kayak.md"
+
+
+def test_capture_never_overwrites(root):
+    now = dt.datetime(2026, 12, 11, 19, 5).astimezone()
+    a = wiki.capture(root, "Dentist moved", "- moved to March", by="test", now=now)
+    b = wiki.capture(root, "Dentist moved", "- again", by="test", about=["health"], now=now)
+    assert a.name == "2026-12-11-1905-dentist-moved.md"
+    assert b.name == "2026-12-11-1905-dentist-moved-2.md"
+    text = b.read_text()
+    assert "type: inbox-note" in text and "about: [health]" in text and "# Dentist moved" in text
+
+
+@pytest.mark.parametrize("script,args", [
+    ("skills/wiki-lint/scripts/lint.py", ["--pending"]),
+    ("skills/wiki-jobs/scripts/lock.py", ["status"]),
+])
+def test_scripts_find_root_from_cwd_and_env(root, tmp_path_factory, script, args):
+    cmd = [sys.executable, str(REPO / script), *args]
+    env = {k: v for k, v in os.environ.items() if k != "BRAIN_WIKI_PATH"}
+    assert subprocess.run(cmd, cwd=root / "wiki", env=env, capture_output=True).returncode == 0
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    r = subprocess.run(cmd, cwd=elsewhere, env=env, capture_output=True, text=True)
+    assert r.returncode != 0 and "wiki root" in r.stderr
+    env["BRAIN_WIKI_PATH"] = str(root)
+    assert subprocess.run(cmd, cwd=elsewhere, env=env, capture_output=True).returncode == 0
+
+
+def _load_plugin():
+    name = "second_brain_plugin"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, REPO / "__init__.py",
+                                                  submodule_search_locations=[str(REPO)])
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_hook_hint_recall_and_dedupe(root, monkeypatch):
+    plugin = _load_plugin()
+    monkeypatch.setenv("BRAIN_WIKI_PATH", str(root))
+    first = plugin._on_pre_llm_call(session_id="s1", user_message="When is Alex's piano recital?",
+                                    is_first_turn=True)["context"]
+    assert "<second-brain>" in first and "<second-brain-recall>" in first and "Piano recital" in first
+    # same excerpt is not injected twice in one session; no hint after the first turn
+    assert plugin._on_pre_llm_call(session_id="s1", user_message="Alex piano recital again") is None
+    # unrelated message in a new session: only the hint on its first turn, nothing after
+    assert "<second-brain-recall>" not in plugin._on_pre_llm_call(
+        session_id="s2", user_message="fix my React bug", is_first_turn=True)["context"]
+    assert plugin._on_pre_llm_call(session_id="s2", user_message="fix my React bug") is None
+    # cron runs skip recall by default
+    assert plugin._on_pre_llm_call(session_id="s3", user_message="Alex recital", platform="cron",
+                                   is_first_turn=True) is None
+
+
+def test_capture_tool_writes_inbox(root, monkeypatch):
+    plugin = _load_plugin()
+    monkeypatch.setenv("BRAIN_WIKI_PATH", str(root))
+    import json
+    out = json.loads(plugin.wiki_capture({"title": "Kayak booked", "note": "- Booked for Sat 9 Jan 2027",
+                                          "about": ["kayak"]}))
+    saved = Path(out["saved"])
+    assert saved.parent == root / "raw" / "inbox" and "Booked for Sat 9 Jan 2027" in saved.read_text()
+    assert "error" in json.loads(plugin.wiki_capture({"title": "", "note": "x"}))
+
+
+def test_claude_hook(root, tmp_path_factory):
+    import json, uuid
+    script = REPO / "scripts" / "claude_hook.py"
+    env = {**os.environ, "BRAIN_WIKI_PATH": str(root)}
+    sid = uuid.uuid4().hex
+
+    def run(mode, payload, env=env):
+        r = subprocess.run([sys.executable, str(script), mode], input=json.dumps(payload), env=env,
+                           capture_output=True, text=True)
+        assert r.returncode == 0
+        return json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else None
+
+    assert "2nd Brain" in run("session-start", {})["additionalContext"]
+    out = run("prompt", {"session_id": sid, "prompt": "When is Alex's piano recital?"})
+    assert out["hookEventName"] == "UserPromptSubmit" and "Piano recital" in out["additionalContext"]
+    assert run("prompt", {"session_id": sid, "prompt": "Alex piano recital"}) is None   # once per session
+    assert run("prompt", {"session_id": sid, "prompt": "fix my React bug"}) is None
+    missing = {**os.environ, "BRAIN_WIKI_PATH": str(tmp_path_factory.mktemp("none"))}
+    assert run("prompt", {"prompt": "Alex recital"}, env=missing) is None
+    assert run("session-start", {}, env=missing) is None
+
+
+def test_skill_descriptions_have_no_tags():
+    import re
+    for f in (REPO / "skills").glob("*/SKILL.md"):
+        fm = re.search(r"\A---\n(.*?)\n---", f.read_text(), re.S).group(1)
+        desc = re.search(r"^description:\s*(.*)$", fm, re.M).group(1)
+        assert not re.search(r"<[^>]+>", desc), f"{f.parent.name}: Claude rejects XML-like tags"
+        assert len(desc) <= 1024
+
+
+def test_admin_skill_ships_with_plugin():
+    import json, re
+    skill = REPO / "skills" / "second-brain-admin"
+    fm = re.search(r"\A---\n(.*?)\n---", (skill / "SKILL.md").read_text(), re.S).group(1)
+    assert re.search(r"^name:\s*second-brain-admin\s*$", fm, re.M)
+    for ref in re.findall(r"`(references/[\w.-]+\.md)`", (skill / "SKILL.md").read_text()):
+        assert (skill / ref).is_file(), ref
+    yaml_version = re.search(r"^version:\s*(\S+)", (REPO / "plugin.yaml").read_text(), re.M).group(1)
+    assert json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())["version"] == yaml_version
+
+
+def test_watch_fires_on_new_raw_file_only(root, tmp_path_factory):
+    """watch.py output changes when raw/ gains a file; an empty queue or a busy wiki repeats the last output."""
+    watch = REPO / "skills" / "wiki-jobs" / "scripts" / "watch.py"
+    state = tmp_path_factory.mktemp("state") / "watch.state"
+    run = lambda: subprocess.run([sys.executable, str(watch), "--state", str(state)], cwd=root,
+                                 capture_output=True, text=True, check=True).stdout
+    (root / "raw" / "a.md").write_text("a")      # cited by alex-example.md
+    (root / "raw" / "b.md").write_text("b")      # cited by garden-watering.md
+    empty = run()
+    assert empty == "queue empty\n" and run() == empty
+    (root / "raw" / "inbox").mkdir()
+    (root / "raw" / "inbox" / "new.md").write_text("note")
+    waiting = run()
+    assert "raw/inbox/new.md" in waiting and "1 file(s) waiting, hour" in waiting and run() == waiting
+    (root / "raw" / "c.md").write_text("c")
+    (root / ".agents").mkdir()
+    (root / ".agents" / "run.lock").write_text(
+        '{"by": "t", "job": "lint", "since": "%s"}' % dt.datetime.now().astimezone().isoformat())
+    assert run() == waiting                      # busy: hold until the lock is gone
+    (root / ".agents" / "run.lock").unlink()
+    both = run()
+    assert "raw/c.md" in both and both != waiting
+    (root / "raw" / "inbox" / "new.md").unlink()  # stands in for "ingested": queue drains
+    (root / "raw" / "c.md").unlink()
+    assert run() == both                         # empty queue: no change, no agent run
+
+
+def test_release_bump_and_plan():
+    spec = importlib.util.spec_from_file_location("release", REPO / "skills" / "second-brain-admin" / "scripts" / "release.py")
+    rel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rel)
+    assert rel.bump((0, 4, 1), "patch") == (0, 4, 2)
+    assert rel.bump((0, 4, 1), "minor") == (0, 5, 0)
+    assert rel.bump((0, 4, 1), "major") == (1, 0, 0)
+    assert rel.parse("v1.2.3") is None and rel.parse("1.2.3") == (1, 2, 3)
+    out = subprocess.run([sys.executable, spec.origin, "plan"], cwd=REPO, capture_output=True, text=True, check=True).stdout
+    assert "manifest version:" in out and "next version:" in out and "MISMATCH" not in out

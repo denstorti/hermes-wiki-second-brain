@@ -1,0 +1,14 @@
+{
+  "name": "denstorti",
+  "description": "Second Brain: a personal LLM Wiki as long-term memory for AI agents.",
+  "owner": {
+    "name": "Denis Storti da Silva"
+  },
+  "plugins": [
+    {
+      "name": "second-brain",
+      "source": "./",
+      "description": "A personal 2nd Brain (LLM Wiki) as long-term memory: wiki skills and auto-recall."
+    }
+  ]
+}

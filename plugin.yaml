@@ -1,0 +1,44 @@
+name: second-brain
+version: 0.6.0
+manifest_version: 2
+api_version: 1
+description: "A personal 2nd Brain (LLM Wiki) as long-term memory for every agent: auto-recall of matching wiki excerpts each turn, a wiki_capture tool that drops notes into raw/inbox, the wiki-* skills, and second-brain-admin for maintaining the wiki's rules and structure. Wiki content stays in the user's synced folder."
+author: Denis Storti da Silva
+homepage: https://github.com/denstorti/second-brain
+license: MIT
+requires_hermes: ">=1.0"
+tags: [memory, wiki, knowledge-base, llm-wiki]
+provides_tools:
+  - wiki_search
+  - wiki_capture
+provides_hooks:
+  - pre_llm_call
+config_schema:
+  wiki_path:
+    type: str
+    default: ""
+    label: Wiki folder
+    description: "Absolute path of the synced 2nd_Brain folder (holds AGENTS.md, wiki/, raw/). Empty = $BRAIN_WIKI_PATH, then the usual iCloud / Google Drive locations."
+  recall:
+    type: bool
+    default: true
+    label: Auto-recall
+    description: "Add matching wiki excerpts to each message before the model sees it."
+  first_turn_hint:
+    type: bool
+    default: true
+    label: Memory reminder
+    description: "On a session's first message, add one line telling the agent to check and save to the wiki."
+  recall_max_hits:
+    type: int
+    default: 3
+    label: Excerpts per message
+  recall_max_chars:
+    type: int
+    default: 2400
+    label: Recall size limit (characters)
+  recall_in_cron:
+    type: bool
+    default: false
+    label: Recall in scheduled jobs
+    description: "Also run auto-recall in cron runs (off: jobs read the wiki themselves)."
