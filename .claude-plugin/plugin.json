@@ -7,8 +7,8 @@
     "name": "Denis Storti da Silva",
     "url": "https://github.com/denstorti"
   },
-  "homepage": "https://github.com/denstorti/second-brain",
-  "repository": "https://github.com/denstorti/second-brain",
+  "homepage": "https://github.com/denstorti/hermes-wiki-second-brain",
+  "repository": "https://github.com/denstorti/hermes-wiki-second-brain",
   "license": "MIT",
   "keywords": ["memory", "wiki", "knowledge-base", "llm-wiki"]
 }

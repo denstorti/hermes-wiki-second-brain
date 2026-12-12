@@ -4,7 +4,7 @@
   python3 release.py plan
   python3 release.py publish <major|minor|patch|current> --title "<short title>" --notes-file <file> [--dry-run]
 
-Run from anywhere inside a clone of denstorti/second-brain, with a Python that has pytest.
+Run from anywhere inside a clone of denstorti/hermes-wiki-second-brain, with a Python that has pytest.
 
 plan     Read-only: last release tag, manifest version, commits since the tag, and the version
          each bump level would give. Use it to pick the level.
@@ -20,7 +20,7 @@ Bumps start from the newer of the last tag and the manifest version.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
-REPO_SLUG = "denstorti/second-brain"
+REPO_SLUG = "denstorti/hermes-wiki-second-brain"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 

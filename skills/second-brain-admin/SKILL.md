@@ -5,7 +5,7 @@ description: Maintain the user's 2nd Brain itself - change its rules (AGENTS.md,
 
 # Administer the 2nd Brain
 
-> **Paths.** `<wiki>` is the synced `2nd_Brain` folder that holds `AGENTS.md`, `SETUP.md`, `wiki/` and `raw/` (`$BRAIN_WIKI_PATH` when set; quote it, the iCloud path has spaces). `<repo>` is a clone of the repo `denstorti/second-brain` (usually `~/Developer/second-brain`). `<skills>` is `<repo>/skills`.
+> **Paths.** `<wiki>` is the synced `2nd_Brain` folder that holds `AGENTS.md`, `SETUP.md`, `wiki/` and `raw/` (`$BRAIN_WIKI_PATH` when set; quote it, the iCloud path has spaces). `<repo>` is a clone of the repo `denstorti/hermes-wiki-second-brain` (usually `~/Developer/hermes-wiki-second-brain`). `<skills>` is `<repo>/skills`.
 
 The wiki has two halves. Change them together:
 - **Content and rules** in `<wiki>`: `AGENTS.md` (the rules), `SETUP.md` (machines, clients, scheduling), `wiki/` (pages), `raw/` (sources, immutable).

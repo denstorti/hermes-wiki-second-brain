@@ -76,8 +76,8 @@ Everything runs locally; the only thing that leaves the machine is the excerpt t
 ## Install (each machine, each Hermes agent/profile)
 
 ```sh
-hermes plugins install denstorti/second-brain --enable          # default agent
-hermes -p <agent> plugins install denstorti/second-brain --enable   # a named agent
+hermes plugins install denstorti/hermes-wiki-second-brain --enable          # default agent
+hermes -p <agent> plugins install denstorti/hermes-wiki-second-brain --enable   # a named agent
 ```
 
 The wiki folder is found automatically at the usual iCloud / Google Drive paths (see `CANDIDATES` in `wiki.py`). Elsewhere, set it:
@@ -96,7 +96,7 @@ The repo is also a Claude plugin (`.claude-plugin/plugin.json`): the same skills
 
 ```sh
 # Claude Code: the repo is its own marketplace
-/plugin install second-brain --marketplace denstorti/second-brain
+/plugin install second-brain --marketplace denstorti/hermes-wiki-second-brain
 # Claude Desktop: build the ZIP and upload it in Customize → Plugins → Upload
 ./scripts/build-claude-zip.sh          # → dist/second-brain-claude.zip
 ```
@@ -108,8 +108,8 @@ Don't upload GitHub's "Download ZIP": it nests everything in a `second-brain-mai
 The skills are plain [Agent Skills](https://agentskills.io) folders. Clone this repo and link them:
 
 ```sh
-git clone git@github.com:denstorti/second-brain.git ~/Developer/second-brain
-mkdir -p ~/.agents/skills && for s in ~/Developer/second-brain/skills/*; do ln -sfn "$s" ~/.agents/skills/; done
+git clone git@github.com:denstorti/hermes-wiki-second-brain.git ~/Developer/hermes-wiki-second-brain
+mkdir -p ~/.agents/skills && for s in ~/Developer/hermes-wiki-second-brain/skills/*; do ln -sfn "$s" ~/.agents/skills/; done
 ```
 
 No auto-recall there: tell it in its global instructions (`~/.codex/AGENTS.md`) to use `wiki-query` for personal questions and `wiki-capture` for things worth remembering.
@@ -117,7 +117,7 @@ No auto-recall there: tell it in its global instructions (`~/.codex/AGENTS.md`) 
 Scripts (`lint.py`, `lock.py`) find the wiki from the current folder or `$BRAIN_WIKI_PATH`, so run them from the wiki root:
 
 ```sh
-cd "<wiki root>" && python3 ~/Developer/second-brain/skills/wiki-lint/scripts/lint.py --no-log
+cd "<wiki root>" && python3 ~/Developer/hermes-wiki-second-brain/skills/wiki-lint/scripts/lint.py --no-log
 ```
 
 ## Develop
