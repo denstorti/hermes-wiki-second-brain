@@ -20,7 +20,9 @@ Scheduler prompt (same for every client, change only the job name):
 
 > In the 2nd_Brain folder, read AGENTS.md, then run the wiki-jobs skill, job `ingest-pending`. You are unattended: don't ask questions. Name yourself as "<client> on <machine>".
 
-Both jobs run often, so add to the prompt: *"If the run changed nothing and added nothing to open questions, or was skipped because the wiki was busy, reply with exactly [SILENT]."* (for `lint`, also "found 0 errors and 0 warnings").
+Both jobs run often, so add to the prompt: *"Your final reply is a notification to the user: list only what needs their manual action. If nothing does, or the run was skipped because the wiki was busy, reply with exactly [SILENT]."*
+
+**Where the reply goes.** Findings that need the user's manual action go to the client's inbox *and* to every messaging channel the user has set up (for example WhatsApp and Telegram), so they see them without opening the wiki. Everything else stays in `wiki/log.md` and `wiki/lint-log.md`. Set this in the scheduler's delivery settings (Hermes: `references/hermes.md` in the `second-brain-admin` skill). Clients that can only deliver to one place use their inbox or notifications.
 
 **Watching `raw/`.** If the scheduler can run a cheap script each tick and start the agent only when its output changes (Hermes cron monitor mode), schedule `ingest-pending` every 5 minutes with this as the monitor, run from the wiki root:
 ```
@@ -42,7 +44,7 @@ Run from the repo root. `<me>` is the name from the prompt, e.g. `Claude Desktop
    ```
    python3 "<skills>/wiki-jobs/scripts/lock.py" release --by "<me>"
    ```
-4. **Report** in two or three lines: what ran, what changed, what's waiting for the user (with links to `wiki/open-questions.md` items you added).
+4. **Report** only what needs the user's manual action, one short bullet each, linking the `wiki/open-questions.md` item: new items under `## Needs you (from background runs)`, raw files held back for secrets, auto-created pages to review, lint errors you couldn't fix. Don't list routine changes; `wiki/log.md` has them. If nothing needs the user, the whole reply is the scheduler's silent token (`[SILENT]` in Hermes), or a one-line "nothing needs you" where the client has none.
 
 If you can't run commands at all, you can't run background jobs safely: stop and say so.
 
