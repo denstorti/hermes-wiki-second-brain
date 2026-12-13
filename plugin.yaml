@@ -1,5 +1,5 @@
 name: second-brain
-version: 0.7.1
+version: 0.8.0
 manifest_version: 2
 api_version: 1
 description: "A personal 2nd Brain (LLM Wiki) as long-term memory for every agent: auto-recall of matching wiki excerpts each turn, a wiki_capture tool that drops notes into raw/inbox, the wiki-* skills, and second-brain-admin for maintaining the wiki's rules and structure. Wiki content stays in the user's synced folder."
