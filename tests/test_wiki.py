@@ -206,3 +206,24 @@ def test_release_bump_and_plan():
     assert rel.parse("v1.2.3") is None and rel.parse("1.2.3") == (1, 2, 3)
     out = subprocess.run([sys.executable, spec.origin, "plan"], cwd=REPO, capture_output=True, text=True, check=True).stdout
     assert "manifest version:" in out and "next version:" in out and "MISMATCH" not in out
+
+
+def test_lock_owner_is_agent_job_and_machine(root):
+    """Two jobs with the same agent name don't share the lock, and one can't release the other's."""
+    script = REPO / "skills" / "wiki-jobs" / "scripts" / "lock.py"
+
+    def lock(*args):
+        return subprocess.run([sys.executable, str(script), *args], cwd=root,
+                              capture_output=True, text=True).returncode
+
+    assert lock("acquire", "--by", "Agent A", "--job", "ingest-pending") == 0
+    assert lock("acquire", "--by", "Agent A", "--job", "lint") == 3          # same name, other job: busy
+    assert lock("release", "--by", "Agent A", "--job", "lint") == 4          # can't free the ingest's lock
+    assert lock("acquire", "--by", "Agent A", "--job", "ingest-pending") == 0  # same owner: refreshed
+    assert lock("release", "--by", "Agent A", "--job", "ingest-pending") == 0
+    assert lock("acquire", "--by", "Agent A", "--job", "lint") == 0          # free again
+    lockfile = root / ".agents" / "run.lock"
+    held = lockfile.read_text().replace('"host": "', '"host": "other-mac-')  # same label, other machine
+    lockfile.write_text(held)
+    assert lock("acquire", "--by", "Agent A", "--job", "lint") == 3
+    assert lock("release", "--by", "Agent A") == 4

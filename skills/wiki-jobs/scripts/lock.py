@@ -2,17 +2,22 @@
 """One-writer lock for background wiki jobs. Standard library only.
 
   python3 <skills>/wiki-jobs/scripts/lock.py acquire --by "<agent>" --job <name>
-  python3 <skills>/wiki-jobs/scripts/lock.py release --by "<agent>"
+  python3 <skills>/wiki-jobs/scripts/lock.py release --by "<agent>" --job <name>
   python3 <skills>/wiki-jobs/scripts/lock.py status
 
-acquire  exit 0 = you hold the lock; exit 3 = someone else holds it (their details are printed), skip this run.
+The owner is the agent name, the job and the machine (hostname) together. Two jobs that share an agent
+name, or two machines that share a label, no longer count as the same owner.
+
+acquire  exit 0 = you hold the lock (also when this same agent, job and machine already held it: refreshed);
+         exit 3 = someone else holds it (their details are printed), skip this run.
          A lock older than 2 hours is treated as abandoned and taken over (said so in the output).
-release  exit 0 = released; exit 4 = the lock belongs to someone else, left alone.
+release  exit 0 = released; exit 4 = the lock belongs to someone else (another agent, job or machine), left alone.
+         Without --job, only the agent name and machine are checked (older callers).
 
 Run it from the wiki root (or set $BRAIN_WIKI_PATH). The lock is <wiki root>/.agents/run.lock, a small JSON file. It syncs with the folder (Drive, iCloud), so it also stops two
 machines running at once, within the sync delay.
 """
-import datetime, json, os, sys
+import datetime, json, os, socket, sys
 
 STALE_AFTER = datetime.timedelta(hours=2)
 
@@ -49,6 +54,20 @@ def arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv[:-1] else default
 
 
+def host():
+    return socket.gethostname().split(".")[0] or "unknown"
+
+
+def same_owner(held, by, job, me):
+    """True when the lock belongs to this agent on this machine (and this job, when one is given).
+    Locks written before the host field existed match on the agent name alone."""
+    if held.get("by") != by:
+        return False
+    if held.get("host") not in (None, me):
+        return False
+    return job is None or held.get("job") == job
+
+
 def now():
     return datetime.datetime.now().astimezone()
 
@@ -70,24 +89,27 @@ def main():
         return 0
 
     by = arg("--by", os.environ.get("WIKI_AGENT", "unknown"))
+    me = host()
 
     if cmd == "acquire":
+        job = arg("--job", "unknown")
         if held:
             age = now() - datetime.datetime.fromisoformat(held["since"])
-            if age < STALE_AFTER and held.get("by") != by:
-                print(f"held by {held['by']} for job {held.get('job')} since {held['since']}: skip this run")
-                return 3
             if age >= STALE_AFTER:
                 print(f"taking over a stale lock from {held['by']} (job {held.get('job')}, since {held['since']})")
+            elif not same_owner(held, by, job, me):
+                print(f"held by {held['by']} on {held.get('host', '?')} for job {held.get('job')} "
+                      f"since {held['since']}: skip this run")
+                return 3
         os.makedirs(os.path.dirname(LOCK), exist_ok=True)
         with open(LOCK, "w", encoding="utf-8") as f:
-            json.dump({"by": by, "job": arg("--job", "unknown"), "since": now().isoformat(timespec="seconds")}, f)
+            json.dump({"by": by, "job": job, "host": me, "since": now().isoformat(timespec="seconds")}, f)
         print("acquired")
         return 0
 
     if cmd == "release":
-        if held and held.get("by") != by:
-            print(f"not released: held by {held['by']}, not {by}")
+        if held and not same_owner(held, by, arg("--job"), me):
+            print(f"not released: held by {held['by']} on {held.get('host', '?')} for job {held.get('job')}")
             return 4
         if held:
             os.remove(LOCK)

@@ -38,11 +38,11 @@ Run from the repo root. `<me>` is the name from the prompt, e.g. `Claude Desktop
    ```
    python3 "<skills>/wiki-jobs/scripts/lock.py" acquire --by "<me>" --job <job>
    ```
-   Exit code 3 means another run holds it: stop now and report "skipped: wiki busy". Don't touch any file.
+   Exit code 3 means another run holds it (another job, agent or machine): stop now and report "skipped: wiki busy". Don't touch any file.
 2. **Run the job** (below).
 3. **Release the lock**, even if the job failed:
    ```
-   python3 "<skills>/wiki-jobs/scripts/lock.py" release --by "<me>"
+   python3 "<skills>/wiki-jobs/scripts/lock.py" release --by "<me>" --job <job>
    ```
 4. **Report** only what needs the user's manual action, one short bullet each, linking the `wiki/open-questions.md` item: new items under `## Needs you (from background runs)`, raw files held back for secrets, auto-created pages to review, lint errors you couldn't fix. Don't list routine changes; `wiki/log.md` has them. If nothing needs the user, the whole reply is the scheduler's silent token (`[SILENT]` in Hermes), or a one-line "nothing needs you" where the client has none.
 
