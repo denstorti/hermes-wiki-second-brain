@@ -22,6 +22,7 @@ Then act on its report:
 
 - **ERROR broken link / citation not found / citation link broken**: fix the path, or remove the claim if its source is gone.
 - **ERROR not listed in wiki/index.md**: add a one-line entry.
+- **ERROR doc pages belong in … / doc kind / doc project / doc status / no summary page**: a project document (`type: doc`) is misfiled or its header is wrong. Move it into `wiki/projects/<project>/`, fix `kind`, `project` or `status` (allowed values are in the message), or create the project's summary page. See "Project documents" in `AGENTS.md`.
 - **ERROR possible secret**: in `wiki/`, remove it. In `raw/`, tell the user (raw is immutable; they decide whether to replace the file with a redacted copy) and which secret to rotate.
 - **WARN no citation**: add the source, or mark the line "not confirmed".
 - **WARN not ingested yet**: a raw file no page cites. Run `wiki-ingest` on it (or leave it for the next `ingest-pending` job).

@@ -42,6 +42,8 @@ ROOT = find_root(os.path.dirname(os.path.abspath(__file__)))
 WIKI = os.path.join(ROOT, "wiki")
 RAW = os.path.join(ROOT, "raw")
 NO_BACKLINKS = {"index.md", "log.md", "lint-log.md"}
+DOC_KINDS = ("plan", "spec", "prd", "tasks", "decision")       # project documents (type: doc)
+DOC_STATUSES = ("draft", "active", "done", "superseded")
 LINT_LOG = os.path.join(WIKI, "lint-log.md")
 BL_START, BL_END = "<!-- backlinks:start -->", "<!-- backlinks:end -->"
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
@@ -179,6 +181,27 @@ def pending_raw(texts):
     return sorted(pending)
 
 
+def doc_problems(path, text):
+    """A project document (type: doc) sits in wiki/projects/<project>/, names that project, a known kind
+    and status, and its project has a summary page wiki/projects/<project>.md."""
+    parts = os.path.relpath(path, WIKI).split(os.sep)
+    if len(parts) < 3 or parts[0] != "projects":
+        return [f"{rel(path)}: doc pages belong in wiki/projects/<project>/"]
+    slug = parts[1]
+    fm = re.match(r"---\n(.*?)\n---", text, flags=re.S)
+    meta = dict(re.findall(r"^(\w+):\s*(.*?)\s*$", fm.group(1), flags=re.M)) if fm else {}
+    out = []
+    if meta.get("kind") not in DOC_KINDS:
+        out.append(f"{rel(path)}: doc kind must be one of {', '.join(DOC_KINDS)}")
+    if meta.get("project") != slug:
+        out.append(f"{rel(path)}: doc project must be '{slug}' (its folder)")
+    if meta.get("status") not in DOC_STATUSES:
+        out.append(f"{rel(path)}: doc status must be one of {', '.join(DOC_STATUSES)}")
+    if not os.path.isfile(os.path.join(WIKI, "projects", slug + ".md")):
+        out.append(f"{rel(path)}: no summary page projects/{slug}.md")
+    return out
+
+
 def stale_dates(line, today):
     """True when an open item names an event (weekday + date, e.g. 'Tue 15 Dec 2026') and every such date has passed."""
     found = []
@@ -224,6 +247,8 @@ def main():
             if not os.path.exists(target):
                 errors.append(f"{rel(p)}: citation link broken -> {href}")
         kind = re.search(r"^type:\s*(\w+)", t, flags=re.M)
+        if kind and kind.group(1) == "doc":
+            errors.extend(doc_problems(p, t))
         if kind and kind.group(1) in ("person", "topic", "project"):
             for line in strip_code(body).splitlines():
                 s = line.strip()

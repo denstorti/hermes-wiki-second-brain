@@ -149,6 +149,43 @@ def test_claude_hook(root, tmp_path_factory):
     assert run("session-start", {}, env=missing) is None
 
 
+def _lint(root):
+    r = subprocess.run([sys.executable, str(REPO / "skills/wiki-lint/scripts/lint.py"), "--no-log"],
+                       cwd=root, capture_output=True, text=True)
+    return r.stdout
+
+
+def _doc(kind="plan", project="garden-watering", status="active"):
+    return (f"---\ntype: doc\nkind: {kind}\nproject: {project}\nstatus: {status}\nupdated: 2026-12-13\n---\n"
+            "# Drip plan\n\n## Tasks\n- Install the timer on the tap and run each zone for ten minutes\n")
+
+
+def test_lint_accepts_project_documents(root):
+    """A doc page in wiki/projects/<project>/ needs no per-line citations."""
+    plans = root / "wiki" / "projects" / "garden-watering" / "plans"
+    plans.mkdir(parents=True)
+    (plans / "drip.md").write_text(_doc())
+    with open(root / "wiki" / "index.md", "a") as f:
+        f.write("- [Garden](projects/garden-watering.md): drip\n- [Drip plan](projects/garden-watering/plans/drip.md): plan\n")
+    out = _lint(root)
+    assert "drip.md" not in out, out
+
+
+@pytest.mark.parametrize("where,text,problem", [
+    ("topics/drip.md", _doc(), "doc pages belong in wiki/projects/"),
+    ("projects/garden-watering/plans/drip.md", _doc(kind="essay"), "doc kind must be one of"),
+    ("projects/garden-watering/plans/drip.md", _doc(project="kayak"), "doc project must be 'garden-watering'"),
+    ("projects/garden-watering/plans/drip.md", _doc(status="wip"), "doc status must be one of"),
+    ("projects/kayak/plans/drip.md", _doc(project="kayak"), "no summary page projects/kayak.md"),
+])
+def test_lint_flags_misplaced_project_documents(root, where, text, problem):
+    page = root / "wiki" / where
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(text)
+    out = _lint(root)
+    assert f"ERROR   wiki/{where}: {problem}" in out, out
+
+
 def test_skill_descriptions_have_no_tags():
     import re
     for f in (REPO / "skills").glob("*/SKILL.md"):

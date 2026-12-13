@@ -68,7 +68,7 @@ Do both steps: the index alone misses details its one-line summaries don't menti
 
 ## 3. File it back (only if reusable)
 If the answer is worth keeping (a comparison, plan, analysis, timeline), offer to save it. On yes:
-- Write it as a new page (usually `wiki/topics/` or `wiki/projects/`), citing the pages it drew from.
+- Write it as a new page (usually `wiki/topics/` or `wiki/projects/`), citing the pages it drew from. A plan, spec, PRD or task list for a project is a project document instead: put it in `wiki/projects/<project>/` with `type: doc` (see "Project documents" in `AGENTS.md`).
 - Add it to `wiki/index.md`, link it from the pages it relates to.
 - Append `## [YYYY-MM-DD] query | <title>` to `wiki/log.md`.
 

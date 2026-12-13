@@ -13,6 +13,7 @@ Any agent, in any client, can capture. Only the ingest (the `wiki-ingest` skill,
 - **The user asks:** "remember…", "save this", "note that…", "add it to my wiki/brain". Always capture.
 - **The conversation settles something durable:** a decision, a date or appointment, a plan or its change, a preference, a status change (booked, paid, cancelled, done), a new person, project or contact detail, a lesson learned. Capture once, at the point it's settled, without asking. Tell the user in one line what you saved.
 - **Not:** chit-chat, guesses, half-made plans still being discussed, things the wiki already says unchanged (check the recall excerpts or search first), agent/tool notes (those go to the agent's own memory), and never secrets (passwords, tokens, API keys, card numbers).
+- **Project documents are not captures.** A plan, spec, PRD, task list or decision record for a project goes straight into that project's folder, `wiki/projects/<project>/` (see "Project documents" in `AGENTS.md`). Capture only the decision or status change it settles, so the project's summary page gets updated.
 
 ## How
 **Hermes with the second-brain plugin:** call the `wiki_capture` tool (`title`, `note`, optional `about` and `source`). It names the file, adds the header and redacts anything that looks like a secret.
