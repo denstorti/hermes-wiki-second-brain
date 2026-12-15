@@ -2,7 +2,7 @@
   "id": "second-brain",
   "name": "Second Brain",
   "description": "A personal 2nd Brain (LLM Wiki) as long-term memory: wiki_search and wiki_capture tools, auto-recall of matching wiki excerpts each turn, and the wiki-* skills. Wiki content stays in the user's local folder.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "categories": ["memory"],
   "contracts": {
     "tools": ["wiki_search", "wiki_capture"],

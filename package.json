@@ -1,6 +1,6 @@
 {
   "name": "second-brain",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "OpenClaw entry for the second-brain plugin (the Hermes and Claude plugins live in the same repo).",
   "type": "module",
