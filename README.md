@@ -114,7 +114,7 @@ openclaw plugins inspect second-brain --runtime       # tools wiki_search, wiki_
 
 Don't also link the skills into the OpenClaw workspace `skills/` folder: the plugin already loads them, and each would show twice. Hermes and OpenClaw can use the same wiki folder at once; the wiki jobs stay with Hermes (see `wiki-jobs`), and OpenClaw only reads and captures.
 
-Check without OpenClaw: `echo '{"query":"car service"}' | python3 scripts/brain_cli.py search --wiki-path "<wiki folder>"` (also `capture`, `recall`, `status`).
+Check without OpenClaw: `python3 scripts/brain_cli.py search --wiki-path "<wiki folder>" <<< '{"query":"car service"}'` (also `capture`, `recall`, `status`).
 
 ## Claude (Code and Desktop)
 
