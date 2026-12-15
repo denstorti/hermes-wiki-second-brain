@@ -9,7 +9,7 @@ Run from anywhere inside a clone of denstorti/hermes-wiki-second-brain, with a P
 plan     Read-only: last release tag, manifest version, commits since the tag, and the version
          each bump level would give. Use it to pick the level.
 publish  Preflight (on main, clean, in sync with origin, manifests agree, tests and validators
-         pass), then: set the new version in plugin.yaml and .claude-plugin/plugin.json, commit
+         pass), then: set the new version in plugin.yaml, .claude-plugin/plugin.json, openclaw.plugin.json and package.json, commit
          "Release X.Y.Z: <title>", tag X.Y.Z (no "v" prefix, like earlier tags), push both, build
          dist/second-brain-claude.zip and create the GitHub release with it attached. The notes
          file is the release body; a "Changes since" compare link is appended.
@@ -58,19 +58,26 @@ def repo_root():
     return root
 
 
+# JSON manifests that carry the version next to plugin.yaml (Claude, OpenClaw and its npm package).
+JSON_MANIFESTS = (os.path.join(".claude-plugin", "plugin.json"), "openclaw.plugin.json", "package.json")
+
+
 def manifest_versions(root):
+    """(plugin.yaml version, the JSON manifests' version if they all agree, else a 'a/b' mismatch string)."""
     yaml_v = re.search(r"^version:\s*(\S+)", open(os.path.join(root, "plugin.yaml")).read(), re.M).group(1)
-    json_v = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json")))["version"]
-    return yaml_v, json_v
+    found = [json.load(open(os.path.join(root, m)))["version"] for m in JSON_MANIFESTS if os.path.isfile(os.path.join(root, m))]
+    return yaml_v, (found[0] if len(set(found)) == 1 else "/".join(found))
 
 
 def set_version(root, new):
     p = os.path.join(root, "plugin.yaml")
     text = open(p).read()
     open(p, "w").write(re.sub(r"^version:\s*\S+", "version: " + new, text, count=1, flags=re.M))
-    p = os.path.join(root, ".claude-plugin", "plugin.json")
-    text = open(p).read()
-    open(p, "w").write(re.sub(r'("version"\s*:\s*")[^"]+(")', r"\g<1>%s\g<2>" % new, text, count=1))
+    for manifest in JSON_MANIFESTS:
+        p = os.path.join(root, manifest)
+        if os.path.isfile(p):
+            text = open(p).read()
+            open(p, "w").write(re.sub(r'("version"\s*:\s*")[^"]+(")', r"\g<1>%s\g<2>" % new, text, count=1))
 
 
 def last_tag(root):
@@ -116,7 +123,7 @@ def preflight(root, python):
         sys.exit("release: main and origin/main differ; pull or push first")
     yaml_v, json_v = manifest_versions(root)
     if yaml_v != json_v:
-        sys.exit("release: plugin.yaml (%s) and plugin.json (%s) disagree; fix that first" % (yaml_v, json_v))
+        sys.exit("release: plugin.yaml (%s) and the JSON manifests (%s) disagree; fix that first" % (yaml_v, json_v))
     if not shutil.which("gh"):
         sys.exit("release: the gh CLI isn't installed")
     # Not `gh auth status`: it exits 1 when any stored account is stale, even if the active one works.

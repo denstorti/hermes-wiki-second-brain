@@ -1,0 +1,47 @@
+{
+  "id": "second-brain",
+  "name": "Second Brain",
+  "description": "A personal 2nd Brain (LLM Wiki) as long-term memory: wiki_search and wiki_capture tools, auto-recall of matching wiki excerpts each turn, and the wiki-* skills. Wiki content stays in the user's local folder.",
+  "version": "0.9.0",
+  "categories": ["memory"],
+  "contracts": {
+    "tools": ["wiki_search", "wiki_capture"],
+    "conversationAccess": ["read"]
+  },
+  "skills": ["./skills"],
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "wikiPath": {
+        "type": "string",
+        "description": "Absolute path of the 2nd_Brain folder (holds AGENTS.md, wiki/, raw/). Empty: $BRAIN_WIKI_PATH, then the usual locations."
+      },
+      "recall": {
+        "type": "boolean",
+        "default": true,
+        "description": "Add matching wiki excerpts to each message before the model sees it."
+      },
+      "firstTurnHint": {
+        "type": "boolean",
+        "default": true,
+        "description": "On a session's first message, add one line telling the agent to check and save to the wiki."
+      },
+      "recallMaxHits": { "type": "integer", "minimum": 1, "maximum": 10, "default": 3 },
+      "recallMaxChars": { "type": "integer", "minimum": 400, "maximum": 8000, "default": 2400 },
+      "recallInAutomation": {
+        "type": "boolean",
+        "default": false,
+        "description": "Also run auto-recall in heartbeat, cron and other non-user runs (off: those runs read the wiki themselves)."
+      },
+      "python": {
+        "type": "string",
+        "default": "python3",
+        "description": "Python 3 executable used to run scripts/brain_cli.py."
+      }
+    }
+  }
+}

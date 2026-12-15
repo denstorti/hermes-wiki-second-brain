@@ -2,7 +2,7 @@
 
 A personal 2nd Brain (an [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)) as long-term memory for every agent.
 
-This repo holds the **behaviour**: the wiki skills, their scripts, and a Hermes plugin. The **content** (`AGENTS.md`, `wiki/`, `raw/`) is not here. It lives in a synced folder (iCloud, or Google Drive for desktop in Mirror mode) on each machine. Never commit wiki content to this repo.
+This repo holds the **behaviour**: the wiki skills, their scripts, and the plugin for Hermes, OpenClaw and Claude (one `wiki.py` behind all of them). The **content** (`AGENTS.md`, `wiki/`, `raw/`) is not here. It lives in a synced folder (iCloud, or Google Drive for desktop in Mirror mode) on each machine. Never commit wiki content to this repo.
 
 ## Architecture
 
@@ -23,6 +23,7 @@ flowchart LR
             LLMWIKI["wiki agent (own profile)<br/>background wiki work"]
         end
 
+        OPENCLAW["OpenClaw gateway<br/>plugin: tools + hook + skills<br/>(calls brain_cli.py)"]
         CLAUDE["Claude Code / Desktop<br/>plugin: skills + hooks"]
         CODEX["Codex / ChatGPT desktop<br/>linked skills, no hooks"]
 
@@ -48,6 +49,7 @@ flowchart LR
 
     DEFAULT --> Plugin
     LLMWIKI --> Plugin
+    OPENCLAW --> Plugin
     CLAUDE --> Plugin
     CODEX --> SKILLS
 
@@ -73,7 +75,7 @@ The content only ever lives in the synced folder. Clients read it from local dis
 
 Everything runs locally; the only thing that leaves the machine is the excerpt text sent to the model with the turn.
 
-## Install (each machine, each Hermes agent/profile)
+## Install on Hermes (each machine, each Hermes agent/profile)
 
 ```sh
 hermes plugins install denstorti/hermes-wiki-second-brain --enable          # default agent
@@ -89,6 +91,30 @@ hermes plugins config second-brain        # wiki_path, recall on/off, limits
 `$BRAIN_WIKI_PATH` also works, but only in the process that runs the agent. Chats usually run in the gateway, which doesn't see a variable exported in your shell, so use the setting.
 
 New sessions pick the plugin up. Update with `hermes plugins update second-brain`.
+
+## OpenClaw
+
+The repo is also a native OpenClaw plugin (`openclaw.plugin.json`, `package.json`, `openclaw/index.js`), so it runs **side by side with Hermes**: same skills, same `wiki_search` / `wiki_capture` tools, same auto-recall, same wiki folder. The plugin is a thin layer: `openclaw/index.js` calls `scripts/brain_cli.py` (standard-library Python, JSON in and out), which uses the same `wiki.py` as Hermes and Claude. Python 3 must be on the PATH.
+
+| Piece | What |
+|---|---|
+| Auto-recall (`before_prompt_build` hook) | Like Hermes: on a session's first message one reminder line, and before each user turn up to 3 BM25 excerpts of `wiki/` in a `<second-brain-recall>` block, each once per session. Skipped in heartbeat, cron and other non-user runs (`recallInAutomation` turns that on). |
+| `wiki_search` / `wiki_capture` tools | Same behaviour as in Hermes. `wiki_capture` writes `raw/inbox/…md` with `by: OpenClaw on <machine>` and redacts anything that looks like a secret. |
+| Skills | `wiki-query`, `wiki-ingest`, `wiki-lint`, `wiki-jobs`, `wiki-capture`, `second-brain-admin`, loaded from the plugin's `skills/`. |
+
+```sh
+git clone git@github.com:denstorti/hermes-wiki-second-brain.git ~/Developer/hermes-wiki-second-brain   # once
+openclaw plugins install --link ~/Developer/hermes-wiki-second-brain --accept-capabilities
+openclaw config set plugins.entries.second-brain.config.wikiPath "<wiki folder>"   # skip if `$BRAIN_WIKI_PATH` or the usual locations find it
+openclaw gateway restart
+openclaw plugins inspect second-brain --runtime       # tools wiki_search, wiki_capture; typed hook before_prompt_build; no diagnostics
+```
+
+`--accept-capabilities` is needed because the plugin adds two tools and reads the user's message for recall (`contracts.conversationAccess: ["read"]`). The link follows the clone, so update with `git -C ~/Developer/hermes-wiki-second-brain pull` and a gateway restart. Settings (`plugins.entries.second-brain.config.*`): `wikiPath`, `recall`, `firstTurnHint`, `recallMaxHits`, `recallMaxChars`, `recallInAutomation`, `python`.
+
+Don't also link the skills into the OpenClaw workspace `skills/` folder: the plugin already loads them, and each would show twice. Hermes and OpenClaw can use the same wiki folder at once; the wiki jobs stay with Hermes (see `wiki-jobs`), and OpenClaw only reads and captures.
+
+Check without OpenClaw: `echo '{"query":"car service"}' | python3 scripts/brain_cli.py search --wiki-path "<wiki folder>"` (also `capture`, `recall`, `status`).
 
 ## Claude (Code and Desktop)
 
@@ -126,5 +152,6 @@ cd "<wiki root>" && python3 ~/Developer/hermes-wiki-second-brain/skills/wiki-lin
 python3 -m pytest tests -q          # standard library + pytest
 hermes plugins doctor . && hermes plugins validate .
 claude plugin validate .
+openclaw plugins install --link . --accept-capabilities && openclaw plugins inspect second-brain --runtime   # use a throwaway OPENCLAW_STATE_DIR
 hermes second-brain recall "when is the car service?"   # what auto-recall would add
 ```

@@ -9,7 +9,7 @@ description: Maintain the user's 2nd Brain itself - change its rules (AGENTS.md,
 
 The wiki has two halves. Change them together:
 - **Content and rules** in `<wiki>`: `AGENTS.md` (the rules), `SETUP.md` (machines, clients, scheduling), `wiki/` (pages), `raw/` (sources, immutable).
-- **Behaviour** in `<repo>`: the skills and their scripts (`wiki-lint/scripts/lint.py`, `wiki-jobs/scripts/lock.py`), the Hermes plugin (`__init__.py`, `wiki.py`, `plugin.yaml`), and the Claude plugin (`.claude-plugin/`, `hooks/`, `scripts/claude_hook.py`).
+- **Behaviour** in `<repo>`: the skills and their scripts (`wiki-lint/scripts/lint.py`, `wiki-jobs/scripts/lock.py`), the Hermes plugin (`__init__.py`, `wiki.py`, `plugin.yaml`), the Claude plugin (`.claude-plugin/`, `hooks/`, `scripts/claude_hook.py`), and the OpenClaw plugin (`openclaw.plugin.json`, `package.json`, `openclaw/index.js`, `scripts/brain_cli.py`).
 
 Content work goes through the other skills: `wiki-ingest`, `wiki-query`, `wiki-lint`, `wiki-jobs`, `wiki-capture`. This skill changes the system they run on.
 
@@ -30,7 +30,7 @@ Content work goes through the other skills: `wiki-ingest`, `wiki-query`, `wiki-l
 | `wiki/` layout: a folder or special page added, renamed or removed | `AGENTS.md` (Layers, wiki/ layout, `type:` list); `wiki/index.md` groups; skills that name the folder (`grep -rn "topics/" <skills>`); `lint.py` (`NO_BACKLINKS`, paths); `wiki.py` (`_SKIP_PAGES`, `_NO_RECALL`); `tests/` |
 | `raw/` layout (a new subfolder, a changed inbox) | `AGENTS.md` Layers; `wiki-ingest`, `wiki-capture`; `wiki.py` `capture()` and `__init__.py` status; `lint.py` pending logic (`raw/inbox` is special-cased); `SETUP.md` §6 |
 | A job or its cadence | `wiki-jobs` job table and prompt; `SETUP.md` §5; the `wiki-jobs` row of the `AGENTS.md` skills table; the scheduler itself |
-| A skill added, renamed or removed | `skills/<name>/SKILL.md`; the `AGENTS.md` skills table; the `SETUP.md` §4 skill list; `README.md` Skills row; the `__init__.py` docstring; the `.claude-plugin/plugin.json` description |
+| A skill added, renamed or removed | `skills/<name>/SKILL.md`; the `AGENTS.md` skills table; the `SETUP.md` §4 skill list; `README.md` Skills row; the `__init__.py` docstring; the `.claude-plugin/plugin.json` and `openclaw.plugin.json` descriptions |
 | Where the wiki folder is found | `wiki.py` `CANDIDATES`; `plugin.yaml` `wiki_path` text; `SETUP.md` §1 and §4 |
 | Client install or plugin behaviour | `SETUP.md` §4; `README.md`; `references/clients.md` |
 
@@ -59,13 +59,13 @@ claude plugin validate .             # if Claude Code is installed
 - Skill descriptions: at most 1,024 characters, no XML-like tags such as `<file>` (Claude rejects them; a test checks this). Start each one with what it does and add a "Use when …" clause.
 - The plugins register every `skills/*/SKILL.md` on their own. Link-based installs loop over `skills/*` (`SETUP.md` §4), so a new skill reaches them after a pull. Re-run the loop to add its link.
 - The Hermes install scanner blocks skill text that looks like a persistence attack: a wiki-folder path written with a slash in front of the rules file (read as a shell redirect), an imperative verb directly aimed at the rules file, or piped shell examples. Describe the change instead ("bring the rules in `AGENTS.md` in line"). `hermes plugins validate .` runs the same scan.
-- Don't edit `version` by hand in feature commits. The release script sets it in `plugin.yaml` and `.claude-plugin/plugin.json` together (next section).
+- Don't edit `version` by hand in feature commits. The release script sets it in `plugin.yaml`, `.claude-plugin/plugin.json`, `openclaw.plugin.json` and `package.json` together (next section).
 - Commit with a message that says what changed and why, then `git push`. The repo is public: never commit wiki content, names, paths or examples taken from the wiki, personal data, or secrets. Use made-up examples (`Alex Example`).
 
 Then cut a release (next section) and roll it out to every client in use (see `references/clients.md`):
 - Hermes, per agent: `hermes plugins update second-brain`, plus `hermes -p <agent> plugins update second-brain` for each named agent. New sessions pick up the change.
 - Claude Code: `/plugin update`. Claude Desktop or the ChatGPT workspace: re-upload `second-brain-claude.zip` from the GitHub release (or build it with `./scripts/build-claude-zip.sh`). Uploads are copies, so they go stale.
-- Codex and linked installs: `git -C <repo> pull`.
+- Codex and linked installs: `git -C <repo> pull`. OpenClaw (linked): `git -C <repo> pull`, then `openclaw gateway restart`.
 
 ## Releasing
 Every change that reaches users ends in a GitHub release, so each client can tell what it runs. `scripts/release.py` (in this skill's folder) does the mechanics; you pick the level and write the notes.
@@ -82,7 +82,7 @@ Every change that reaches users ends in a GitHub release, so each client can tel
    python3 "<skills>/second-brain-admin/scripts/release.py" publish <level> --title "<few words>" --notes-file <file> --dry-run
    python3 "<skills>/second-brain-admin/scripts/release.py" publish <level> --title "<few words>" --notes-file <file>
    ```
-   It refuses unless you're on `main`, clean, in sync with `origin`, with matching manifest versions, passing tests and validators. Then it bumps both manifests, commits `Release X.Y.Z: <title>`, tags `X.Y.Z` (no `v`, like the earlier tags), pushes, builds the Claude ZIP and creates the release with the ZIP attached.
+   It refuses unless you're on `main`, clean, in sync with `origin`, with matching manifest versions, passing tests and validators. Then it bumps all the manifests, commits `Release X.Y.Z: <title>`, tags `X.Y.Z` (no `v`, like the earlier tags), pushes, builds the Claude ZIP and creates the release with the ZIP attached.
 5. Check it: `gh release view X.Y.Z` shows the ZIP; `git -C <repo> log -1` is the release commit. Then roll out (above).
 
 If a publish fails after the tag is pushed, don't delete or move the tag: fix the cause and finish by hand (`gh release create X.Y.Z dist/second-brain-claude.zip --title … --notes-file …`), or release a patch on top.

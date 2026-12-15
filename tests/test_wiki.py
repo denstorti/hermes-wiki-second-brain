@@ -264,3 +264,60 @@ def test_lock_owner_is_agent_job_and_machine(root):
     lockfile.write_text(held)
     assert lock("acquire", "--by", "Agent A", "--job", "lint") == 3
     assert lock("release", "--by", "Agent A") == 4
+
+
+# --------------------------------------------------------------------------- OpenClaw support
+
+def brain_cli(root, command, payload=None):
+    import json
+    out = subprocess.run([sys.executable, str(REPO / "scripts" / "brain_cli.py"), command, "--wiki-path", str(root)],
+                         input=json.dumps(payload or {}), capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+
+
+def test_redact_secrets():
+    text = "token=abc123 and sk-abcdefghijklmnopqrstuv, ghp_" + "a" * 24 + ", Bearer " + "x" * 30 + " fine text"
+    out = wiki.redact_secrets(text)
+    assert "abc123" not in out and "sk-abc" not in out and "ghp_" not in out and "xxxxxxxx" not in out
+    assert out.endswith("fine text")
+    assert wiki.redact_secrets("Piano recital on Tue 15 Dec 2026") == "Piano recital on Tue 15 Dec 2026"
+
+
+def test_brain_cli_search_capture_status(root):
+    found = brain_cli(root, "search", {"query": "piano recital"})
+    assert found["results"][0]["path"] == "wiki/people/alex-example.md"
+    assert brain_cli(root, "search", {})["error"] == "query is required"
+    saved = brain_cli(root, "capture", {"title": "Dentist moved", "note": "- password: hunter2\n- moved to March",
+                                        "about": "Alex Example; dentist", "by": "OpenClaw on test"})
+    note = (root / saved["relative"]).read_text()
+    assert saved["relative"].startswith("raw/inbox/") and "warning" in saved
+    assert "hunter2" not in note and "by: OpenClaw on test" in note and "about: [Alex Example, dentist]" in note
+    assert brain_cli(root, "capture", {"title": "no note"})["error"] == "title and note are required"
+    status = brain_cli(root, "status")
+    assert status["inbox"] == 1 and status["pages"] >= 2
+
+
+def test_brain_cli_recall_dedupes_and_skips_trivia(root):
+    first = brain_cli(root, "recall", {"prompt": "what's the plan for the garden watering"})
+    assert first["context"] and "<second-brain-recall>" in first["context"] and first["keys"]
+    again = brain_cli(root, "recall", {"prompt": "what's the plan for the garden watering", "exclude": first["keys"]})
+    assert again["context"] is None
+    assert brain_cli(root, "recall", {"prompt": "/new"})["context"] is None
+    assert brain_cli(root, "recall", {"prompt": "thanks, looks good"})["context"] is None
+
+
+def test_brain_cli_without_wiki(tmp_path):
+    assert "not found" in brain_cli(tmp_path, "status")["error"]
+
+
+def test_manifests_agree_and_openclaw_entry_parses():
+    import json
+    import re
+    yaml_v = re.search(r"^version:\s*(\S+)", (REPO / "plugin.yaml").read_text(), re.M).group(1)
+    oc = json.loads((REPO / "openclaw.plugin.json").read_text())
+    pkg = json.loads((REPO / "package.json").read_text())
+    claude = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())
+    assert yaml_v == oc["version"] == pkg["version"] == claude["version"]
+    assert oc["id"] == "second-brain" and set(oc["contracts"]["tools"]) == {"wiki_search", "wiki_capture"}
+    assert pkg["openclaw"]["extensions"] == ["./openclaw/index.js"] and (REPO / "openclaw" / "index.js").is_file()
+    assert (REPO / oc["skills"][0] / "wiki-query" / "SKILL.md").is_file()

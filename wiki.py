@@ -307,6 +307,26 @@ def slug(text: str, words: int = 6) -> str:
     return "-".join(parts[:words]) or "note"
 
 
+_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S),
+    re.compile(r"\b(?:sk|pk|rk)-[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/\-]{20,}=*"),
+    re.compile(r"(?i)\b(?:password|passwd|pwd|secret|api[_ -]?key|token)\b\s*[:=]\s*\S+"),
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Replace anything that looks like a credential with [REDACTED] (best effort, for clients
+    without their own redaction, e.g. OpenClaw; Hermes redacts through its plugin context)."""
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub("[REDACTED]", text)
+    return text
+
+
 def machine_name() -> str:
     return _platform.node().split(".")[0] or "unknown-machine"
 
